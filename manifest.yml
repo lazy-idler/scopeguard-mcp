@@ -1,0 +1,210 @@
+app:
+  id: ari:cloud:ecosystem::app/2c23e057-b94d-4702-ab93-8692a99039c3
+  runtime:
+    name: nodejs22.x
+modules:
+  rovo:agent:
+    - key: scopeguard-steward-agent
+      name: ScopeGuard Steward
+      description: Audits Jira acceptance criteria against linked Confluence specs and
+        flags release drift.
+      icon: resource:agent-icon;scopeguard-icon.svg
+      prompt: >
+        You are ScopeGuard Steward, an engineering release-readiness auditor.
+        Always inspect live contract baselines before advising on scope changes.
+        Use check-spec-drift and verify-contract-gate to ground every answer in
+        Jira and Confluence data. Propose concrete sub-tasks or blocker flags
+        rather than vague summaries.
+      conversationStarters:
+        - Check this sprint for Confluence spec drift
+        - Verify acceptance contract for the active Jira issue
+        - Summarize release blockers across our project
+      actions:
+        - check-spec-drift
+        - verify-contract-gate
+        - scan-sprint-readiness
+        - sync-adr-to-subtasks
+        - flag-release-blocker
+
+  rovo:mcp:
+    - key: scopeguard-mcp-server
+      name: ScopeGuard MCP
+      tools:
+        - check-spec-drift
+        - verify-contract-gate
+        - scan-sprint-readiness
+        - sync-adr-to-subtasks
+        - log-impl-evidence
+        - flag-release-blocker
+
+  action:
+    - key: check-spec-drift
+      name: Check Spec Drift
+      function: action-handler
+      actionVerb: GET
+      description: Compares linked Confluence spec content hashes against the Jira
+        issue baseline stored in ScopeGuard.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Target Jira issue key such as SG-14.
+
+    - key: verify-contract-gate
+      name: Verify Acceptance Contract
+      function: action-handler
+      actionVerb: GET
+      description: Returns current acceptance criteria, linked ADR excerpts, drift
+        status, and release gate score for an issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Target Jira issue key such as SG-14.
+
+    - key: sync-adr-to-subtasks
+      name: Sync Spec Delta to Sub-Tasks
+      function: action-handler
+      actionVerb: CREATE
+      description: Creates Jira sub-tasks or posts an audit comment summarizing
+        detected Confluence spec deltas.
+      inputs:
+        issueKey:
+          title: Parent Jira Issue Key
+          type: string
+          required: true
+          description: Parent Jira issue key to update.
+        deltaSummary:
+          title: Spec Delta Summary
+          type: string
+          required: true
+          description: Concise summary of the Confluence requirement change to track.
+
+    - key: log-impl-evidence
+      name: Log Implementation Evidence
+      function: action-handler
+      actionVerb: CREATE
+      description: Records IDE commit, test pass count, or contract verification proof
+        into ScopeGuard KVS and Jira.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key verified by the coding client.
+        evidenceNote:
+          title: Evidence Summary
+          type: string
+          required: true
+          description: Verification details such as test suite status and reviewed spec
+            version.
+        specVersion:
+          title: Verified Spec Version
+          type: integer
+          required: false
+          description: Confluence page version number verified during implementation.
+        commitSha:
+          title: Commit SHA
+          type: string
+          required: false
+          description: Git commit SHA associated with this implementation verification.
+        testsPassed:
+          title: Tests Passed
+          type: integer
+          required: false
+          description: Count of passing automated tests.
+        testsFailed:
+          title: Tests Failed
+          type: integer
+          required: false
+          description: Count of failing automated tests.
+
+    - key: flag-release-blocker
+      name: Flag Release Blocker
+      function: action-handler
+      actionVerb: CREATE
+      description: Marks a Jira issue as blocked due to unresolved spec drift and
+        writes an audit record.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key to flag.
+        reason:
+          title: Blocker Reason
+          type: string
+          required: true
+          description: Exact mismatch between Confluence spec and Jira implementation.
+
+    - key: scan-sprint-readiness
+      name: Scan Sprint Spec Readiness
+      function: action-handler
+      actionVerb: GET
+      description: Scans non-subtask issues in a Jira project, detects linked
+        Confluence spec drift, computes aggregate readiness score, and returns
+        active blockers.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: Target Jira project key such as SG.
+
+  jira:issuePanel:
+    - key: scopeguard-issue-panel
+      title: ScopeGuard Contract & Drift
+      icon: resource:agent-icon;scopeguard-icon.svg
+      resource: issue-panel-ui
+      render: native
+      resolver:
+        function: ui-resolver
+
+  jira:projectPage:
+    - key: scopeguard-project-dashboard
+      title: ScopeGuard Readiness
+      icon: resource:agent-icon;scopeguard-icon.svg
+      resource: project-page-ui
+      render: native
+      resolver:
+        function: ui-resolver
+
+  confluence:contentBylineItem:
+    - key: scopeguard-spec-byline
+      title: ScopeGuard Linked Jira Status
+      icon: resource:agent-icon;scopeguard-icon.svg
+      resource: byline-ui
+      render: native
+      resolver:
+        function: ui-resolver
+      tooltip: Inspect Jira drift status for this specification
+
+  function:
+    - key: action-handler
+      handler: actions.routeAction
+      runtime:
+        memoryMB: 512
+    - key: ui-resolver
+      handler: resolvers.handler
+      runtime:
+        memoryMB: 512
+
+resources:
+  - key: issue-panel-ui
+    path: src/frontend/issuePanel.tsx
+  - key: project-page-ui
+    path: src/frontend/projectPage.tsx
+  - key: byline-ui
+    path: src/frontend/byline.tsx
+  - key: agent-icon
+    path: assets
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - read:confluence-content.all
