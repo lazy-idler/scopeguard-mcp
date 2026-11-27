@@ -4,6 +4,13 @@ Spec-to-sprint drift detection and release readiness verification built on Atlas
 
 Engineering teams draft specifications and Architecture Decision Records (ADRs) in Confluence, track sprint work in Jira, and write code inside AI-assisted IDEs. When a product manager edits a Confluence specification mid-sprint, both the Jira acceptance criteria and the developer's coding context go stale. ScopeGuard MCP closes that loop inside Atlassian Forge without external servers, databases, or third-party LLM keys.
 
+## Live Demo & Production Deployment
+
+- **Demo Video (`3:13`, 1080p):** https://youtu.be/D3bLYmoEMeI
+- **Hosted Forge MCP Endpoint (OAuth 2.1):** `https://mcp.atlassian.com/forge/2c23e057-b94d-4702-ab93-8692a99039c3`
+- **Public Repository & Legal Docs:** https://github.com/lazy-idler/scopeguard-mcp (`MIT`, [PRIVACY.md](./PRIVACY.md), [TERMS.md](./TERMS.md))
+- **Verified Production Status:** `production` Version 2 installed on Jira & Confluence (`zoomin.atlassian.net`), `33/33` automated tests passing, `forge lint` zero issues.
+
 ## Architecture Overview
 
 ScopeGuard runs on the Forge `nodejs22.x` runtime using user-scoped OAuth permissions (`api.asUser()`).
